@@ -25,7 +25,7 @@
     ls -la /sys/fs/cgroup/ 2>/dev/null | head -10 &&
     echo '' &&
     echo '=== HOST MOUNTS ===' &&
-    cat /proc/mounts | grep -v 'proc\|sysfs\|devpts\|tmpfs\|cgroup\|mqueue\|hugetlb\|pstore\|securityfs\|debugfs\|tracefs\|binfmt' &&
+    cat /proc/mounts | grep -Ev 'proc|sysfs|devpts|tmpfs|cgroup|mqueue|hugetlb|pstore|securityfs|debugfs|tracefs|binfmt' &&
     echo '' &&
     echo '=== HOST PID1 ROOT ACCESS ===' &&
     ls /proc/1/root 2>/dev/null || echo 'PID1_ROOT_BLOCKED' &&
